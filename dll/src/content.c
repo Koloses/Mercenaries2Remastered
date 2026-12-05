@@ -51,7 +51,18 @@ static int __cdecl L_GetInfiniteAmmo(void *L)
 {
     TV *a = Arg(L, 0);
     if (!a || a->tt != T_LUD) { PushBool(L, 0); return 1; }
+#ifdef M2R_GAME11
+    /* The InfiniteAmmo table (1.1 0xDF8B10, filled by Object.SetInfiniteAmmo 0x5CE7D0) is a plain set, not a
+     * component-record table: the record lookup 0x587D80 misreads its hash (keys pointer = a count) and crashes at
+     * 0x64A01C. Ask it as the game does at 0x5858F7: thiscall 0x649640(guid) -> index or -1 (ret 4). */
+    {
+        DWORD tbl = A11(0xDF8B10), fn = A11(0x649640); int idx;
+        __asm__ volatile("push %[g]\n\tcall *%[f]" : "=a"(idx), "+c"(tbl), [f]"+d"(fn) : [g]"r"(a->v) : "memory", "cc");
+        PushBool(L, idx >= 0); return 1;
+    }
+#else
     PushBool(L, CompLookup(0xDF9B10, a->v) != NULL); return 1;
+#endif
 }
 static const char *TStr(TV *v);
 static int __cdecl L_Nop(void *L) { (void)L; return 0; }
